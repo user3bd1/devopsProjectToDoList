@@ -1,43 +1,66 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/Hq3aitXr)
-# Projectopdracht
+# DevOps To-Do App
 
-Welkom bij het de repository voor de doorlopende opdracht van DevOps. 
+A containerised deployment of a to-do application, built as a DevOps project. The stack runs a static front end behind an **Nginx reverse proxy**, a **Node.js API**, and **MySQL** for persistent storage — all orchestrated with **Docker Compose** and routed with Traefik labels.
 
-## Situatie
+![Architecture](./architectuur.png)
 
-Je werkt voor ACME. Ze hebben onlangs een todo-applicatie ontwikkeld. 
-Je wordt gevraagd om een DevOps pipeline uit te werken. Hiervoor zal je op een remote Linux machine werken.
+## Architecture
 
-Er zijn twee onderdelen: Back-end en Front-end. Er is geen authenticatie.
+| Service | Image / build | Role |
+| --- | --- | --- |
+| `reverse-proxy` | `nginx:1.27` | Serves the front end and proxies `/api` traffic |
+| `api` | Built from `./backend` | Node.js API listening on port 3000 |
+| `db` | `mysql` | Database with persistent volume and `init.sql` seed |
 
-De back-end is een NodeJs applicatie die de API host. De back-end luistert op poort 3000. 
-De back-end draait standaard in-memory. Met andere woorden, de taken worden enkel opgeslagen in geheugen, niet op disk. 
-De back-end kan ook een connectie maken naar een mysql databank. Die stel je in met volgende environment variabelen:
+- The front end calls the API over AJAX on the same host under `/api`.
+- The API can run in-memory or against MySQL (`STORAGE=mysql`).
+- Services share an external Traefik network; the reverse proxy carries the host routing label.
 
-* STORAGE=mysql
-* MYSQL_HOST=<hostname>
-* MYSQL_USER=<username>
-* MYSQL_PWD=$mysqlpwd 
-* MYSQL_DB=$mysqldb
+## Run with Docker Compose
 
-De Front-end is een HTML5 statische applicatie en luistert op poort 80. 
-Via AJAX calls wordt de API aangeroepen. De front-end en de API moeten op dezelfde host draaien. 
-De API draait in een subfolder /api.
+### Prerequisites
 
-## Architectuur
+- Docker with Docker Compose
+- An external Docker network named `traefik` (as defined in `docker-compose.yml`), or adjust the network section for a standalone run
 
-![Architectuur](./architectuur.png)
+### Steps
 
-## Opdracht:
+```bash
+cp .env.example .env   # set MYSQL credentials and database name
+docker compose up --build
+```
 
-1. Connecteer naar je Debian Linux omgeving
-1. Clone deze repository
-1. Bouw een container voor de back-end. De back-end draait op NodeJS. Kies zelf een tag.
-1. Bouw een container voor de front-end. De front-end draait op Nginx. Je maakt gebruik van nginx. Je kan gebruik maken van de standaard configuratie.
-1. Maak een docker compose file aan die deze containers refereert. Expose je front-end op poort 80.
-1. Voeg Mysql toe aan je netwerk dmv een docker container. Je maakt gebruik van een mysql image. Voeg disk mappings toe zodat de state van je mysql container bewaard blijft.
-1. De repository bevat een bestand init.sql. Zorg dat dit wordt uitgevoerd bij de start van de Mysql container. 
-1. Configureer de API zodat die deze MySql databank gebruikt.
-1. Installeer Traefik als Reverse proxy op je omgeving.
-1. Configureer ssl certificaat aanvraag via LetsEncrypt
-1. Expose de todo applicatie op ```https://<studentnr>.devops-ap.be```
+Then open the front end through the reverse proxy (port 80 on the configured host).
+
+### Environment variables
+
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `USER` | api, db | MySQL user |
+| `PASS` | api | MySQL password for the API user |
+| `DB` | api, db | MySQL database name |
+
+Set MySQL root/user passwords only in your local `.env`. Never commit real passwords — see `.env.example` for the variable names.
+
+## Project structure
+
+```text
+backend/          Node.js API
+frontend/         Static HTML/CSS/JS front end
+default.conf      Nginx server configuration
+nginx.conf        Nginx configuration
+init.sql          Database initialisation
+docker-compose.yml
+architectuur.png  Architecture diagram
+```
+
+## What this project demonstrates
+
+- Building custom Docker images for front end and back end
+- Service networking, volumes and environment-based configuration in Compose
+- Reverse-proxy routing so the browser talks to one host
+- Database initialisation and persistence across restarts
+
+## Original assignment
+
+The original school assignment brief is preserved in `docs/assignment.md` for reference. This README describes the delivered solution.
